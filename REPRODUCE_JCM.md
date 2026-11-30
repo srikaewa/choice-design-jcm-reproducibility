@@ -60,6 +60,6 @@ Historical development code versions are identified in the paper as commits `121
 
 ## Version status and sharing
 
-This repository is released under a fixed GitHub tag, **v1.0.0-jcm-submission**, at `https://github.com/srikaewa/choice-design-jcm-reproducibility`. The GitHub tag identifies the exact public release; a Zenodo archival DOI should be cited only after its registration and verification. The manuscript remains a prepublication submission draft, not an accepted journal article.
+This repository is released under a fixed GitHub tag, **v1.0.1-jcm-submission**, at `https://github.com/srikaewa/choice-design-jcm-reproducibility`. The GitHub tag identifies the exact public release; a Zenodo archival DOI should be cited only after its registration and verification. The manuscript remains a prepublication submission draft, not an accepted journal article.
 
 The authors approve the original software code under the MIT licence (`LICENSE`). Third-party data and materials retain their own rights. No original Swissmetro respondent-level data are bundled.
