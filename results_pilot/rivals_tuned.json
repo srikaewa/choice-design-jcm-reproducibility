@@ -1,0 +1,11 @@
+{
+  "NSGA2": {
+    "population_size": 60,
+    "max_mutations": 2
+  },
+  "MOEAD": {
+    "population_size": 16,
+    "max_mutations": 3,
+    "moead_neighborhood": 16
+  }
+}

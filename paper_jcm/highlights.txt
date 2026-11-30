@@ -1,0 +1,5 @@
+- Objective-conditioned agents improve search quality in two synthetic scenarios
+- Agent specialization has no conclusive hypervolume gain in the Swissmetro case
+- Tuned MOEA/D beats the multi-agent search across all three scenarios
+- VOT-focused coordinate exchange yields the smallest single-design VOT errors
+- Five- versus six-objective search reveals explicit VOT precision trade-offs

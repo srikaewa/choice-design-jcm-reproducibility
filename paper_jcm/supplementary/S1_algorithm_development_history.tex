@@ -1,0 +1,32 @@
+\documentclass[11pt]{article}
+\usepackage[a4paper,margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath}
+\usepackage[hyphens]{url}
+\emergencystretch=3em
+\title{Supplementary Material S1: Algorithm Development and Evaluation Transparency}
+\author{Nattaporn Charoentham, Arthit Srikaew,\\Sutthipong Meeyai, and Chatchawan Simalorit}
+\date{}
+\begin{document}
+\maketitle
+\noindent\textbf{Companion manuscript:} \emph{A Multi-Agent AI Framework for Robust Multi-Objective Transportation Choice Experimental Designs}.
+
+\medskip
+This supplement preserves the chronological record of preliminary algorithm comparisons, subsequent method revisions, held-out evaluations, and a scoring correction. Development decisions were informed by results from preceding blocks; the study was not prospectively preregistered. The full historical outputs and code versions are preserved in the accompanying research workspace.
+
+\section*{Preliminary algorithm development}
+\textbf{Run 1 (seeds 3000--3023).} A crowding-distance archive and two composite plans per round under one price vector. SNM-MAS beat PC-MAS and the shuffled control in both scenarios but lost to MOEA/D (hypervolume difference $-0.049$, Holm $p=0.003$ in A; $-0.118$ in B), tied NSGA-II in B and was below Bayesian SA in B. We then revised the method (decomposition-style archive, price vectors sampled around the current prices, up to six composites of up to six moves) and tuned on seeds 2000--2009.
+
+\medskip
+\noindent\textbf{Run 2 (seeds 4000--4023).} In this version the search normalized objectives by the fixed reporting box. Hypervolume: A 0.262 for SNM-MAS vs.\ 0.273 for MOEA/D (not significant); B 0.125 vs.\ 0.181 (difference $-0.056$, Holm $p=0.0002$). A code review noted that MOEA/D scales by its own population and SNM-MAS used the metric's box, so we changed SNM-MAS to running ideal/nadir normalization, added the probes-only and box-scaled controls, and repeated the evaluation on fresh seeds (Run 3, the main results). The constants were not re-tuned. The method was therefore changed twice after seeing evaluation results; each change was followed by a run on fresh seeds, and all three runs are kept in the repository.
+
+\section*{Additional scenarios, baseline tuning, and scoring correction}
+\textbf{Scenario C (seeds 7000--7023) and the tuned-rival study (seeds 8000--8023).} Scenario C was run with the method frozen. After the default-setting comparisons, we tuned NSGA-II and MOEA/D on seeds 2000--2009 (as described in the tuned-rival comparison in the main manuscript) and ran the frozen validation block on seeds 8000--8023. A first scoring of the validation block was discarded and rerun because the reporting bounds had not been loaded in the scoring process; the searches themselves were identical, and no other analysis choice was changed in between. The tuned MOEA/D result was unfavorable to SNM-MAS and is reported as obtained.
+
+\section*{Independent additional comparison block}
+The objective-conditioned message-selection, matched identical-proposer, Bayesian VOT coordinate-exchange, and five- versus six-objective comparisons use separate search seeds 9000--9023. They were designed after the earlier benchmarks, use held-out seeds, and were not preregistered. These analyses supplement, rather than replace, the tuned-rival results.
+
+\section*{Research artifacts}
+The companion workspace retains the first two runs in \path{results_snm_v1_seeds3000} and \path{results_snm_v2_seeds4000}, the main and scenario-C results in \path{results_snm} and \path{results_snm_c}, tuned-rival results in \path{results_rivals_tuned}, and the additional comparison block in \path{results_jcm_revision}. The relevant runners include \path{scripts/tune_rivals.py}, \path{scripts/run_rivals_tuned.py}, and \path{scripts/run_jcm_extension.py}. This supplementary file records provenance; it does not establish that those artifacts are already deposited in a public, versioned archive.
+\end{document}

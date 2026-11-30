@@ -1,0 +1,33 @@
+{
+  "title_retained": "A Multi-Agent AI Framework for Robust Multi-Objective Transportation Choice Experimental Designs",
+  "training_prior_draws": 64,
+  "independent_test_draws": 1024,
+  "evaluation_budget": 1200,
+  "objectives": [
+    "Bayesian D-error",
+    "tail log-D-error",
+    "predicted task difficulty",
+    "level imbalance",
+    "correlation"
+  ],
+  "methods": [
+    "RandomFeasible",
+    "RandomSearch",
+    "PointCE",
+    "BayesCE",
+    "EWCE",
+    "BayesSA",
+    "NSGA2",
+    "MOEAD",
+    "PCMAS"
+  ],
+  "experiments": [
+    "matched-budget benchmark",
+    "ablation",
+    "prior-draw sensitivity",
+    "difficulty sensitivity",
+    "prior-distribution stress",
+    "scaling",
+    "known-class heterogeneity"
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "cells_per_agent": 2,
+  "levels_per_cell": 1,
+  "composites_per_round": 6,
+  "compose_k": 6,
+  "price_concentration": 5.0
+}

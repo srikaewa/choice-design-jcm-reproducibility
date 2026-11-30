@@ -1,0 +1,7 @@
+{
+  "tolerance": 0.02,
+  "price_step": 0.1,
+  "cells_per_agent": 2,
+  "levels_per_cell": 1,
+  "compose_k": 4
+}

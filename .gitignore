@@ -1,0 +1,31 @@
+# Local environments and credentials
+.venv/
+venv/
+.env
+.env.*
+*.pem
+*.key
+*.p12
+*.pfx
+# Python caches and local test artifacts
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage*
+# TeX auxiliary output; keep authored .tex and reviewed .pdf
+*.aux
+*.log
+*.fls
+*.fdb_latexmk
+*.synctex.gz
+*.out
+*.toc
+*.bbl
+*.blg
+# Miscellaneous
+.DS_Store
+*~
+.idea/
+.vscode/

@@ -1,0 +1,392 @@
+\documentclass[11pt]{article}
+\usepackage[a4paper,margin=24mm]{geometry}
+\usepackage{amsmath,amssymb,bm,booktabs,graphicx,enumitem,microtype,xcolor,caption,subcaption,placeins}
+\usepackage[numbers,sort&compress]{natbib}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,shapes.geometric,fit,backgrounds,calc}
+\usepackage{algorithm}
+\usepackage{algpseudocode}
+\usepackage[hidelinks]{hyperref}
+\emergencystretch=3em
+\graphicspath{{figures/}}
+\setlength{\parskip}{0.3em}
+\captionsetup{font=small}
+
+\title{\large\bfseries A Multi-Agent AI Framework for Robust Multi-Objective Transportation Choice Experimental Designs}
+\author{Nattaporn Charoentham\textsuperscript{a}, Arthit Srikaew\textsuperscript{b,*},\\ Sutthipong Meeyai\textsuperscript{a}, Chatchawan Simalorit\textsuperscript{a}\\[3pt]
+{\small \parbox{0.92\textwidth}{\centering\textsuperscript{a}School of Transportation Engineering, Suranaree University of Technology, 111 University Avenue, Mueang Nakhon Ratchasima, Nakhon Ratchasima 30000, Thailand}}\\[3pt]
+{\small \parbox{0.92\textwidth}{\centering\textsuperscript{b}School of Electrical Engineering, Suranaree University of Technology, 111 University Avenue, Mueang Nakhon Ratchasima, Nakhon Ratchasima 30000, Thailand}}\\[3pt]
+{\small \textsuperscript{*}Corresponding author: ra@sut.ac.th}}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Transportation stated-choice designs must balance prior-based efficiency, robustness, feasible and interpretable tasks, and policy-relevant value-of-time (VOT) precision. We evaluate a constrained six-objective formulation and multi-agent sensitivity-guided move composition in three multinomial-logit scenarios, including one with Swissmetro-calibrated priors. The principal benchmark uses 24 paired search seeds and 1,200 charged evaluations per method, with separately tuned rival validation. Tuned multi-objective evolutionary algorithm based on decomposition (MOEA/D) outperforms the original multi-agent search on Pareto hypervolume in all scenarios. A further 24-seed experiment tests objective-conditioned agent messages against otherwise identical proposal streams: mean hypervolume increases by 0.0397 and 0.0242 in the two synthetic scenarios, while the 0.0145 increase in the Swissmetro-based scenario is not statistically established. Tuned MOEA/D nevertheless remains superior to the specialist variant in all three settings. Six-objective MOEA/D also improves held-out VOT relative precision compared with five-objective MOEA/D, although the six-dimensional hypervolume comparison naturally favors search that explicitly targets the sixth criterion. Bayesian VOT-focused coordinate exchange yields the smallest observed single-design VOT log-error (0.0084, 0.0098, 0.0132). Objective-conditioned communication provides useful mechanism evidence but not algorithmic dominance. All estimated responses are simulated; task-difficulty proxies are not respondent-validated. The results emphasize interpretable design trade-offs, meaningful targeted statistical baselines, and tuning-controlled algorithm comparisons.
+\end{abstract}
+
+\noindent\textbf{Keywords:} stated choice; experimental design; multi-objective optimization; multi-agent search; value of time; Bayesian D-efficiency
+
+\section{Introduction}
+Stated-choice experiments are central to transport appraisal because they vary time, cost, reliability and policy conditions that revealed-preference data cannot cover \citep{louviere2000,train2009}. Their inferential value depends on the design. Model-based efficient designs minimize a function of the Fisher information, usually the Bayesian D-error, and are built with coordinate exchange \citep{street2007,rose2009} or, more recently, simulated annealing \citep{mao2025}. Robust alternatives include expected-weighted (EW) D-optimality \citep{lin2026}.
+
+Statistical efficiency is only one part of applied quality. Transport designs also need credible trade-offs between modes, tasks that are neither trivial nor hopelessly ambiguous, balanced level use and low collinearity. And the quantity that transport appraisal ultimately consumes is not a single coefficient but a ratio: the value of time, $\mathrm{VOT}=(\beta_{\mathrm{time}}/s_{\mathrm{time}})/(\beta_{\mathrm{cost}}/s_{\mathrm{cost}})$ in physical cost-per-minute units (multiplied by 60 for cost per hour). A design can have excellent overall D-error and still estimate this ratio poorly. These goals conflict, so the natural output is a set of non-dominated designs for the analyst to choose from rather than one design built under hidden weights \citep{deb2002,zhang2007}.
+
+This paper does three things. It makes VOT precision an explicit design objective. It compares search methods for the resulting six-objective problem under a protocol that charges every evaluation, freezes seed blocks before use, and gives competitors a tuning allowance comparable to ours. And it studies SNM-MAS, a search we propose in which probes record the effect of each level change on every objective and a coordinator composes compound changes from those records, as a test of whether sensitivities of all objectives help the search. Earlier multi-agent formulations, including our own PC-MAS, coordinate agents only through a shared archive.
+
+Our initial exploration of multi-agent methods for transportation choice experimental design was presented at the 2026 International Choice Modelling Conference (ICMC 2026) \citep{charoentham2026icmc}. That presentation provided the starting point for the more extensive methodological development and evaluation reported here.
+
+\paragraph{Contributions.} (i) A transparent six-objective design formulation \emph{integrating}, rather than claiming to invent, VOT/WTP precision into established efficiency, robustness, difficulty, balance and correlation criteria. (ii) Budget-charged, held-out comparison of search algorithms in three scenarios, including one with empirically calibrated Swissmetro priors. (iii) A tuning-controlled and transparently disclosed negative algorithm comparison: tuned MOEA/D wins the principal front-quality benchmark, contrary to an apparent parity under default tuning. (iv) Mechanism controls showing which aspects of sensitivity-guided move composition are beneficial and which do not contribute measurably. (v) A separate, 24-seed evaluation of objective-conditioned agent-message selection against identical agents, Bayesian VOT coordinate exchange, and five- versus six-objective search. (vi) Transparent disclosure of adaptive method development and earlier experimental runs (Appendix~\ref{sec:disclosure}).
+
+\paragraph{Scope.} ``AI'' in the title is used in the multi-agent-systems sense. In the historical SNM-MAS algorithm the streams are objective-labelled but not specialized: all sample the same uniform proposal distribution, while the coordinator classifies and composes their messages. A dedicated experiment evaluates an objective-conditioned message-selection policy: after two charged proposals per stream, each agent publishes the proposal with the smallest change in its own objective. A matched identical-proposer control publishes the first probe instead. Both policies offer all charged probes to the same archive. This changes communicated information without granting free objective evaluations. It is an agent-specific message policy, not autonomous negotiation or objective-specific proposal sampling; trajectories can subsequently diverge because archives differ. We make no claim about learning, large language models or generative AI. All experiments are simulations using a multinomial logit model; scenario C takes its priors and attribute ranges from the Swissmetro data.
+
+\section{Related work}
+Random-utility theory and the multinomial logit model are the standard basis for stated-choice analysis \citep{lancaster1966,mcfadden1974}. Because information depends on the unknown parameters, designs optimized for a single prior point can perform poorly when the prior is wrong \citep{ferrini2007,kessels2006,bliemer2016}; Bayesian criteria average over a prior distribution. Utility balance and dominance avoidance address respondent behavior \citep{huber1996,bliemer2011,crabbe2014}. Among multi-objective optimizers, NSGA-II uses dominance ranking and crowding \citep{deb2002}, MOEA/D decomposes the problem into coordinated scalar subproblems \citep{zhang2007}, and adaptive operator selection allocates search effort by recent success \citep{li2014}. The multi-agent framing divides the problem among computational entities with distinct roles \citep{wooldridge2009,gerkey2004}. Our method borrows decomposition from MOEA/D for archive maintenance and differs in how candidate moves are produced: through exchanged sensitivities rather than random variation. The principle of targeting monetary-valuation precision is well established: Vermeulen et al.\ \citep{vermeulen2011wtp} develop a WTP-optimality criterion grounded in c-optimal design and compare it with Bayesian D-optimal designs. Since value of time is the marginal willingness to pay for travel-time savings, the present sixth objective is an integration of that established statistical idea into a constrained six-objective transport-design search, \emph{not} a new invention of VOT/WTP-optimality. Recent guidance also cautions against conflating statistical significance with behavioural importance, particularly for derived WTP measures \citep{hess2026significance}.
+
+\section{Problem formulation}
+\subsection{Model and information}
+A design $D$ has $T$ tasks, $J$ alternatives and $K$ attributes; each alternative--attribute column has a finite level set. With scaled attributes $x_{tjk}/s_k$ and alternative-specific constants (ASCs) for all but the first alternative,
+\begin{equation}
+V_{tj}=\sum_{k}\beta_k\frac{x_{tjk}}{s_k}+\sum_{j'\ge 2}\alpha_{j'}\mathbb{1}(j=j'),\qquad P_{tj}=\frac{e^{V_{tj}}}{\sum_m e^{V_{tm}}},
+\end{equation}
+so the parameter vector $\bm\theta$ has $P=K+J-1$ entries. The information matrix is $\bm I(D,\bm\theta)=\sum_t\bm X_t^\top[\mathrm{diag}(\bm p_t)-\bm p_t\bm p_t^\top]\bm X_t$ and the D-error is $\det[\bm I+10^{-9}\bm I_P]^{-1/P}$. Prior uncertainty is represented by $M_{\mathrm{train}}=64$ scrambled Sobol draws \citep{sobol1967,owen1998} around $0.8\bm\theta_{\mathrm{true}}$; performance is always reported on an independent set of $M_{\mathrm{test}}=1{,}024$ draws.
+
+\subsection{Six objectives (all minimized)}
+For draw $m$ let $d_m$ be the D-error. $f_1$ is the geometric-mean Bayesian D-error. $f_2$ is the exponentiated mean of the worst 10\% of $\log d_m$, a CVaR-style tail measure \citep{rockafellar2000}. $f_3$ is a prior-predicted task-difficulty penalty from deviations of task entropy, maximum choice probability and the gap between the two largest probabilities from acceptable bands (a model-based proxy, not a measured respondent burden). $f_4$ is marginal level imbalance and $f_5$ the mean absolute pairwise correlation of non-constant design columns.
+
+\paragraph{VOT precision ($f_6$).} With the time and cost slopes indexed $i_t,i_c$, the physical VOT is $(\beta_{i_t}/s_{i_t})/(\beta_{i_c}/s_{i_c})$ (currency units per minute of saved travel time). The constant scale factor cancels in its relative standard error. By the delta method the relative standard error of the VOT for draw $m$ is
+\begin{equation}
+\mathrm{rse}_m(D)=\sqrt{\bm h_m^\top \bm I(D,\bm\theta^{(m)})^{-1}\bm h_m},\qquad h_{i_t}=1/\beta_{i_t},\; h_{i_c}=-1/\beta_{i_c},
+\end{equation}
+and $f_6(D)$ is the geometric mean of $\mathrm{rse}_m$ over prior draws. Values are capped at 10; a singular information matrix or a draw with a near-zero time or cost coefficient returns the cap, so the objective is always finite. This is a per-respondent information criterion, scaling as $N^{-1/2}$ under independent identical respondents. The cap is a numerical choice, not an econometric claim: its activation frequency and sensitivity must be reported before interpreting extreme-prior effects.
+
+\subsection{Hard constraints}
+Every method searches the same feasible set: no strongly dominant alternative within a task (tolerance 3 min, 5 THB, 1 min), a bus no more than 15 minutes faster than car, rail reliability deviation no more than 8 minutes worse than bus, and no duplicate tasks. Constraints are repaired by smallest level movements and are never weighted into objectives.
+
+\section{SNM-MAS}\label{sec:method}
+This section specifies SNM-MAS, the sensitivity-guided search we study as a mechanism and as a benchmark entry; Section~\ref{sec:tuned} shows it is not the best solver. The specification is complete enough to reimplement. Figure~\ref{fig:flow} gives the overview, Algorithm~\ref{alg:snm} the procedure, and Figure~\ref{fig:msg} a worked round computed on real probes.
+
+\subsection{Notation}
+A design is $D\in\mathcal{D}$, the feasible set defined by the hard constraints. The objective vector is $\bm f(D)=(f_1,\dots,f_6)$, all minimized, evaluated on the $M_{\mathrm{train}}$ prior draws. The search keeps an archive $\mathcal{A}$ of at most $N=40$ designs with objective matrix $F_{\mathcal{A}}$. A \emph{cell} is a triple $c=(t,j,k)$ (task, alternative, attribute), and a \emph{move} $m=(c,\ell)$ sets the level of cell $c$ to $\ell$. The budget is $B=1{,}200$ unique evaluations of $\bm f$; $n_{\mathrm{eval}}$ counts those used. For a candidate set $\mathcal{S}$ (the archive or archive plus new designs) let $\bm z^{\min},\bm z^{\max}$ be its component-wise ideal and nadir and
+\begin{equation}
+\tilde{\bm f}(D)=\frac{\bm f(D)-\bm z^{\min}}{\max(\bm z^{\max}-\bm z^{\min},10^{-6})}
+\end{equation}
+the normalized objectives. Normalization always uses the running ideal and nadir of the current candidate set.
+
+\begin{figure}[!htbp]
+\centering
+\resizebox{\textwidth}{!}{%
+\begin{tikzpicture}[
+  box/.style={draw,rounded corners=2pt,align=center,font=\footnotesize,minimum height=12mm,text width=34mm,fill=blue!6},
+  agent/.style={draw,rounded corners=2pt,align=center,font=\scriptsize,minimum height=6mm,text width=20mm,fill=orange!12},
+  store/.style={draw,align=center,font=\footnotesize,minimum height=12mm,text width=34mm,fill=gray!12},
+  arr/.style={-{Stealth[length=2mm]},thick}]
+\node[store] (arch) at (0,0) {Archive $\mathcal{A}$\\(40 designs)};
+\node[box] (par) at (4.8,0) {1. Parent selection\\objective $a\sim\bm\pi$,\\tournament of 2};
+\node[box] (msg) at (9.6,0) {2. Message round\\6 streams probe cells;\\evaluate all six $f_i$};
+\node[store] (bb) at (14.4,0) {Blackboard\\sensitivity matrix\\$\Delta\tilde{\bm f}$ (probes $\times$ 6)};
+\node[box] (cls) at (14.4,-3) {3. Classify\\consensual / contested /\\no gain};
+\node[box] (cmp) at (9.6,-3) {4. Compose\\6 plans, $\le 6$ moves each,\\prices $\bm\pi$ or sampled $\bm\pi'$};
+\node[box] (ev) at (4.8,-3) {Repair and evaluate\\each composite\\(1 evaluation)};
+\node[box] (upd) at (0,-3) {5. Archive update\\Tchebycheff niching over\\probes and composites};
+\node[box] (pr) at (2.4,-6) {6. Price update\\objectives lagging the\\archive get more weight};
+\node[store] (bud) at (9.6,-6) {Budget $B=1200$\\probes and composites\\are both charged};
+\node[agent] (a1) at (6.9,2.5) {efficiency};
+\node[agent] (a2) at (9.6,2.5) {robustness};
+\node[agent] (a3) at (12.3,2.5) {difficulty};
+\node[agent] (a4) at (6.9,1.6) {balance};
+\node[agent] (a5) at (9.6,1.6) {correlation};
+\node[agent] (a6) at (12.3,1.6) {VOT precision};
+\begin{scope}[on background layer]
+\node[draw,dashed,rounded corners,fit=(a1)(a2)(a3)(a4)(a5)(a6),inner sep=2mm,label={[font=\scriptsize]above:six probe streams (one per objective label)}] (ag) {};
+\end{scope}
+\draw[arr] (ag.south)--(msg.north);
+\draw[arr] (arch)--(par);
+\draw[arr] (par)--(msg);
+\draw[arr] (msg)--(bb);
+\draw[arr] (bb)--(cls);
+\draw[arr] (cls)--(cmp);
+\draw[arr] (cmp)--(ev);
+\draw[arr] (ev)--(upd);
+\draw[arr] (upd.north)--(arch.south);
+\draw[arr] (upd.south) |- (pr.west);
+\draw[arr,dashed] (pr.north) -- (2.4,-1.6) -- (par.south west);
+\draw[arr,dashed] (pr.east) -- (bud.west);
+\draw[arr,dashed] (bud.north) -- (cmp.south);
+\draw[arr,dashed] (msg.south) -- ++(0,-0.9) -| (bud.north east);
+\end{tikzpicture}}
+\caption{SNM-MAS. Each round selects a parent, lets the six probe streams probe cells and post the effect of every probe on every objective, classifies and composes moves under the current prices, evaluates the composites, and updates the archive and prices. Dashed arrows are price feedback to parent selection and budget accounting.}\label{fig:flow}
+\end{figure}
+
+\subsection{Initialization}
+Draw 40 feasible designs uniformly at random (rejection sampling with targeted repair), evaluate them, and keep them as the initial archive using the archive rule below. Prices start uniform, $\bm\pi=(1/6,\dots,1/6)$, and are updated once from the initial archive.
+
+\subsection{Round structure}
+\paragraph{1. Parent selection.} Draw an objective index $a$ with probability $\pi_a$. Sample a tournament of two archive members. With probability $\rho=0.8$ the parent is the member with the smaller $f_a$; otherwise it is the member with the larger crowding distance in $F_{\mathcal{A}}$.
+
+\paragraph{2. Message round.} Each of the six agents samples $c_{\mathrm{agent}}=2$ cells uniformly and, for each cell, $\ell_{\mathrm{cell}}=1$ alternative level uniformly among the other levels, giving at most 12 probes. The probed design is repaired for feasibility (targeted repair of bounds, duplicate tasks, plausibility and dominance by smallest level movement); probes whose repair fails or that equal the parent are dropped. Each surviving probe $D'$ is evaluated on all six objectives and posted as a \emph{message}: its cell, its level and the vector $\Delta\bm f=\bm f(D')-\bm f(D)$. All messages go to a shared blackboard that every agent and the coordinator can read. The blackboard therefore records what a move that benefits one objective does to the other five, which a single-objective search never observes. The six streams differ only in label: they use the same sampling rule, so they are not objective-specialized. Probe children are also offered to the archive.
+
+\paragraph{3. Classification.} With the normalized change $\bm d=\Delta\bm f/\max(\bm z^{\max}-\bm z^{\min},10^{-6})$ computed on the archive ideal and nadir, a message is
+\[
+\text{consensual if }\min_i d_i<0\ \text{and}\ \max_i d_i\le\tau,\qquad
+\text{contested if }\min_i d_i<0\ \text{and}\ \max_i d_i>\tau,
+\]
+with tolerance $\tau=0.02$. A message with no improving objective is discarded. A consensual move helps at least one agent and harms none materially; a contested move is a trade-off.
+
+\paragraph{4. Composition.} The score of a message under a price vector $\bm\pi$ is $s(m;\bm\pi)=-\sum_i\pi_i d_i$. Six \emph{plans} are built, each a ranking of messages by $s$ (Table~\ref{tab:plans}). A plan is turned into a composite design by walking down its ranking and applying a move to the parent whenever its cell has not yet been changed, until six moves are applied or the list ends; plans yielding fewer than two moves are skipped. Composites use moves that were probed one at a time, so a composite carries information that no single probe has: that several individually helpful changes are compatible, and which trade-offs the current prices favor. Each composite is repaired and evaluated once and offered to the archive.
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Composition plans in one round. $\bm\pi$ are the current prices and $\bm\pi'\sim\mathrm{Dirichlet}(\kappa\bm\pi+10^{-3})$, a fresh draw per plan, $\kappa=5$.}\label{tab:plans}
+\begin{tabular}{clll}
+\toprule
+Plan & Message pool & Prices & Purpose\\
+\midrule
+0 & consensual only & $\bm\pi$ & safe compound improvement\\
+1 & consensual + contested & $\bm\pi$ & trade-offs under current priorities\\
+2--5 & consensual + contested & $\bm\pi'$ (sampled) & aim at other parts of the front\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.8\textwidth]{message_example.pdf}
+\caption{Worked example (scenario A, one parent, real probes): the sensitivity matrix posted by the six agents, each row one probe. Six probes are consensual, three contested and three give no gain. The coordinator composes plans 0--5 from the top-ranked rows.}\label{fig:msg}
+\end{figure}
+
+\paragraph{5. Archive update.} All designs evaluated in the round (probe children and composites) join the archive candidates. The archive keeps, for each of 40 reference directions $\bm w$, the candidate minimizing the Tchebycheff value $g_{\bm w}(D)=\max_i w_i\tilde f_i(D)$, counted once if it wins several directions. The directions are the six coordinate axes (weight $0.999$ on the axis, $0.001/6$ elsewhere, floored at $10^{-3}$) and 34 draws from a flat Dirichlet, fixed for the run. If fewer than 40 distinct winners exist, the remaining slots are filled by non-dominated sorting with crowding distance. The reported set is the non-dominated subset of the final archive.
+
+\paragraph{6. Price update.} Let $v_{ni}$ be the normalized archive values. The lag of objective $i$ is $\lambda_i=\max\{\mathrm{median}_n v_{ni}-\min_n v_{ni},0\}$, large when the archive is far from its own best on that objective. With target $\bm u=\bm\lambda/\sum_i\lambda_i$ (uniform if all lags vanish), step $\eta=0.1$ and floor $\phi=0.03$,
+\[
+\bm\pi\leftarrow\phi+(1-6\phi)\,\frac{(1-\eta)\,\hat{\bm\pi}+\eta\,\bm u}{\sum_i[(1-\eta)\hat\pi_i+\eta u_i]},\qquad \hat{\bm\pi}=\frac{\bm\pi-\phi}{\sum_i(\pi_i-\phi)},
+\]
+so every objective keeps at least the floor share and prices drift toward objectives that lag.
+
+\begin{algorithm}[!htbp]
+\caption{SNM-MAS (one search run)}\label{alg:snm}
+\begin{algorithmic}[1]
+\Require problem, budget $B$, archive size $N$, $c_{\mathrm{agent}},\ell_{\mathrm{cell}},\tau,\eta,\phi,\kappa,k_{\max},P_{\mathrm{plans}}$, seed
+\State draw 40 random feasible designs, evaluate; $\mathcal{A}\gets$ \Call{Select}{designs}; $\bm\pi\gets$ uniform, then \Call{UpdatePrices}{$\mathcal{A}$}
+\While{$n_{\mathrm{eval}}<B$ \textbf{and} stall counter $<50$}
+  \State $D_0\gets$ \Call{Tournament}{$\mathcal{A},\bm\pi$} \Comment{objective $a\sim\bm\pi$, tournament of 2}
+  \State $\mathcal{M}\gets\emptyset$
+  \For{each of the 6 agents}
+    \For{$c_{\mathrm{agent}}$ cells; $\ell_{\mathrm{cell}}$ levels per cell}
+      \State $D'\gets$ \Call{Repair}{$D_0$ with the move}; \textbf{stop if budget is exhausted}
+      \State evaluate $\bm f(D')$ (charged); post message $(\text{cell},\ell,\Delta\bm f)$ to $\mathcal{M}$
+    \EndFor
+  \EndFor
+  \State $(\mathcal{M}_{\mathrm{cons}},\mathcal{M}_{\mathrm{cont}})\gets$ \Call{Classify}{$\mathcal{M},\tau$}
+  \For{plan $p=0,\dots,P_{\mathrm{plans}}-1$}
+    \State $\bm\pi_p\gets\bm\pi$ if $p<2$ else $\mathrm{Dirichlet}(\kappa\bm\pi+10^{-3})$
+    \State pool $\gets\mathcal{M}_{\mathrm{cons}}$ if $p=0$ else $\mathcal{M}_{\mathrm{cons}}\cup\mathcal{M}_{\mathrm{cont}}$
+    \State $D_p\gets$ \Call{Repair}{apply top moves of pool ranked by $s(\cdot;\bm\pi_p)$ on distinct cells, at most $k_{\max}$}
+    \If{at least 2 moves applied \textbf{and} budget remains} evaluate $D_p$ (charged) \EndIf
+  \EndFor
+  \State $\mathcal{A}\gets$ \Call{Select}{$\mathcal{A}\,\cup$ probe children $\cup$ composites} \Comment{Tchebycheff niching}
+  \State \Call{UpdatePrices}{$\mathcal{A}$}; if no child was produced, increment the stall counter
+\EndWhile
+\State \Return non-dominated subset of $\mathcal{A}$
+\end{algorithmic}
+\end{algorithm}
+
+\subsection{Budget, complexity and parameters}
+Every probe and every composite is a call to the same cache-enforced evaluator as in the other methods, so SNM-MAS cannot exceed $B$; a round costs at most $6c_{\mathrm{agent}}\ell_{\mathrm{cell}}+P_{\mathrm{plans}}=18$ evaluations, giving about 75 rounds at $B=1{,}200$, of which about 900 evaluations are probes. Each evaluation costs $O(M_{\mathrm{train}}\,T J^2 P^2)$ for the information matrices plus $O(M_{\mathrm{train}}P^3)$ for the log-determinants and the VOT quadratic forms; the Tchebycheff selection adds $O(40\,(40+\text{new}))$ per round. Table~\ref{tab:params} lists all constants. Variants used in the experiments change one element each: no prices fixes $\bm\pi$ uniform; no conflict classification treats every improving message as contested; shuffled messages permute the $\Delta\bm f$ vectors across probes before classification and ranking (probes and archive unchanged); probes only sets $P_{\mathrm{plans}}=0$; box-scaled normalizes by the fixed reporting box instead of the running ideal and nadir.
+
+\begin{table}[!htbp]
+\centering\small
+\caption{SNM-MAS constants (the tuned configuration used in all reported runs).}\label{tab:params}
+\begin{tabular}{llr}
+\toprule
+Symbol & Meaning & Value\\
+\midrule
+$B$ & evaluation budget & 1,200\\
+$N$ & archive size / reference directions & 40\\
+$c_{\mathrm{agent}}$ & cells probed per agent per round & 2\\
+$\ell_{\mathrm{cell}}$ & levels tried per cell & 1\\
+$\tau$ & consensus tolerance (normalized) & 0.02\\
+$\eta,\phi$ & price step, price floor & 0.1, 0.03\\
+$P_{\mathrm{plans}}$ & composition plans per round & 6\\
+$k_{\max}$ & moves per composite & 6\\
+$\kappa$ & Dirichlet concentration for sampled prices & 5\\
+$\rho$ & tournament bias (objective-best parent) & 0.8\\
+& tournament size, stall limit, repair attempts & 2, 50, 30\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Objective-specialist and VOT controls}
+To test whether objective-labelled agents actually confer a benefit, we hold the probe-generation budget fixed but introduce a charged, objective-conditioned \emph{message-selection} policy. Each of the six agents evaluates the same number of cell-level proposals as in the identical-agent control; after both proposals have been charged, an agent posts the proposal whose change in its assigned objective is most favorable. The control posts the first proposal instead. All evaluated probe children are offered to both archives, so no agent obtains free evaluations and no proposal is withheld from archive competition. This is a deliberately minimal policy specialization; it does not create different sampling distributions or autonomous bargaining. Because accepted composites change future search states, the two runs share initial random seeds and probe-generation rules, not identical future candidate sequences.
+
+To evaluate the economic sixth objective independently of algorithm complexity, we add Bayesian VOT-focused coordinate exchange (VOT-CE). It minimizes the geometric mean of the same delta-method relative standard errors used by $f_6$, with the same candidate-evaluation limit and feasibility rules as Bayesian D-optimal coordinate exchange. VOT-CE is a locally optimized single design, \emph{not} an implementation of the global WTP c-optimality theory of \citet{vermeulen2011wtp}. We also run tuned MOEA/D with an actual five-dimensional objective vector $(f_1,\ldots,f_5)$, rather than hiding $f_6$ behind a zero weight, and compare it with unchanged six-dimensional tuned MOEA/D. The final designs and archives of both optimizers are then evaluated on all six held-out criteria. All newly added comparisons use disjoint seeds 9000--9023, 1,200 charged evaluations and the previously frozen tuning settings. Parameter-recovery comparisons use the same 600-respondent, five-replication MNL protocol.
+
+\section{Experimental design}
+\paragraph{Scenarios.} Scenario A: three modes (car, bus, rail), time, cost and reliability attributes, five levels, 12 tasks, $P=5$. Scenario B: four modes (car, bus, rail, bike), six levels, 16 tasks, $P=6$, with different priors and level ranges. Both are synthetic MNL cases with true raw slopes $(-0.06,-0.02,-0.08)$ per minute, THB and minute of reliability deviation for A, and $(-0.05,-0.015,-0.07)$ for B.
+
+\paragraph{Scenario C (semi-empirical).} Scenario C uses the public Swissmetro stated-preference data \citep{bierlaire2001swissmetro} for priors and attribute ranges only; the designs and responses remain simulated. After the usual filters (commuting and business trips, all modes available; $n=5{,}598$ choices) we fit a multinomial logit with generic time, cost and headway slopes and ASCs for train and Swissmetro against car, setting train and Swissmetro cost to zero for season-ticket (GA) holders. The estimates (per 100 minutes and per 100 CHF) are $-1.29$, $-1.26$ and $-0.72$ for time, cost and headway, with ASCs $-0.45$ (train) and $+0.41$ (Swissmetro); the implied VOT is about 62 CHF per hour. Alternatives are car, train and Swissmetro with five levels of time and cost taken from the 10th--90th percentiles of the survey, headway levels $\{30,60,120\}$ (train) and $\{10,20,30\}$ (Swissmetro), a constant car headway, and 12 tasks. The prior mean is $0.8$ times the fitted coefficients as in A and B, and the prior SDs are the standard errors of a pilot of 300 choices ($\approx$4.3 times the full-sample standard error). The transit-specific plausibility rules of A and B do not apply; only the dominance and duplicate-task constraints remain. Scenario C was run after the method was frozen: new pilot seeds 6000--6004 for the reporting bounds and final seeds 7000--7023, with the same constants, budget and protocol as A and B and no retuning. The three scenarios are separate, so we do not pool them.
+
+\paragraph{Methods.} SNM-MAS and five variants: no prices; no conflict classification; \emph{shuffled messages} (the objective changes are permuted across probes, so the signal used to build composites is uninformative while probes, evaluations and archive are unchanged); \emph{probes only} (messages are posted and archived but no composite is built); and \emph{box-scaled} (search normalized by the reporting box). External comparators: NSGA-II, MOEA/D, Bayesian simulated annealing, Bayesian, point-prior and expected-weighted coordinate exchange, random Pareto search, one-shot random feasible designs, and PC-MAS (five agents, crowding archive, no VOT agent, no messages). PC-MAS differs from SNM-MAS in agents, operators and archive, so it is shown as a reference, not as an ablation of communication. Every method evaluates the same six-objective vector under the same 1,200-evaluation budget; the coordinate-exchange methods, however, optimize one scalar criterion (D-error) only.
+
+\paragraph{Seeds, tuning and bounds.} A pilot (seeds 1000--1004) fixes per-scenario reporting bounds from the pooled front of all methods. SNM-MAS constants were tuned on seeds 2000--2009 over 132 configurations in three successive grids; the selection was informed by comparison with MOEA/D on the same tuning seeds. The competitors use their default settings and were not tuned. The final evaluation uses 24 fresh seeds (5000--5023), each with its own prior draws. Earlier evaluation runs on seeds 3000--3023 and 4000--4023 are reported in the Appendix.
+
+\paragraph{Tuned rivals and the frozen validation block.} After seeing the default-setting comparisons, we tuned the two main Pareto rivals with an allowance comparable to SNM-MAS's 132 configurations: 30 configurations for NSGA-II (population $\{16,24,40,60,80,120\}\times$ maximum mutations $\{1,2,3,4,6\}$) and 90 for MOEA/D (the same grid $\times$ neighbourhood $\{4,8,16\}$), on the same tuning seeds 2000--2009 and the same bounds and budget, scenarios A and B only, selecting one configuration per method by mean hypervolume over A and B. Scenario C and all validation seeds were untouched. The validation block uses new seeds 8000--8023 in all three scenarios with SNM-MAS unchanged, and the default and tuned versions of both rivals. The equivalence margin for SNM-MAS against tuned MOEA/D was fixed at 0.03 hypervolume before the run and tested by paired TOST on per-seed differences.
+
+\paragraph{Metrics and tests.} Primary: fixed-reference hypervolume of the out-of-sample (1,024-draw) non-dominated archive in the pilot-bounded unit box with reference 1.10 (Monte Carlo, 16,000 samples). Secondary: IGD+ and additive epsilon against the per-seed pooled front of all methods (which includes the SNM variants and therefore favors regions they cover), all-parameter squared error and absolute log VOT error from simulated estimation (600 respondents, five paired response replications, compromise design of each archive). Paired comparisons use Wilcoxon signed-rank tests across seeds (in the tuned-rival block, one Holm family over the four rivals), bootstrap intervals for the mean difference (5,000 resamples), and two Holm families per metric: the eight external rivals, and the five SNM variants. There is no correction across metrics and scenarios.
+
+\paragraph{AI-assisted software development and verification.} OpenAI ChatGPT assisted with source-code review and editing and with drafting tests and numerical-verification scripts during research development. The authors reviewed the assisted outputs; the experimental implementations were checked with automated tests and numerical-verification procedures. Optimization and estimation results were generated by executing the documented Python implementations under recorded configurations and random seeds. Generative AI was not used as a search agent, respondent simulator, or source of numerical results.
+
+\section{Results}
+This section reports the default-setting comparison first (Sections~\ref{sec:res-hv}--\ref{sec:res-c}) and then the tuned comparison (Section~\ref{sec:tuned}), which supersedes any parity claim from the former.
+
+\subsection{Archive quality (default settings)}\label{sec:res-hv}
+Figure~\ref{fig:hv} and Table~\ref{tab:hvtests} give the hypervolume results. In scenario A, SNM-MAS (0.274) is not significantly different from MOEA/D (0.278; difference $-0.004$, 95\% CI $[-0.029,+0.022]$, 10/24 wins, Holm $p=0.81$) and exceeds NSGA-II (0.180), Bayesian SA (0.200), the three coordinate-exchange methods (0.08--0.11), random Pareto search (0.069) and PC-MAS (0.124), all with Holm $p\le0.0001$. In scenario B, SNM-MAS (0.150) is below MOEA/D (0.175; difference $-0.025$, 95\% CI $[-0.049,+0.000]$, 9/24 wins, Holm $p=0.18$); the point estimate favors MOEA/D and the test cannot exclude a difference of that size. SNM-MAS exceeds NSGA-II (+0.057, Holm $p=0.003$), Bayesian and point coordinate exchange (Holm $p=0.0006$ and $0.001$), EW-CE, random search and PC-MAS, and is not significantly different from Bayesian SA (+0.012, Holm $p=0.44$). On IGD+, SNM-MAS and MOEA/D are not significantly different in A (0.068 vs.\ 0.065) or in B (0.104 vs.\ 0.069, Holm $p=0.08$). Non-significance is not equivalence: we do not claim that SNM-MAS matches MOEA/D, only that these experiments cannot separate them in A and cannot do so conclusively in B.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.48\textwidth]{hv_a.pdf}\hfill\includegraphics[width=0.48\textwidth]{hv_b.pdf}
+\caption{Fixed-reference hypervolume over 24 seeds (higher is better).}\label{fig:hv}
+\end{figure}
+
+\begin{table}[!t]
+\centering\small
+\caption{Paired hypervolume advantage of SNM-MAS (positive favors SNM-MAS), 24 seeds. Holm $p$ is adjusted within the variant family (first five rows) and within the eight-rival family (remaining rows). Top: scenario A. Bottom: scenario B.}\label{tab:hvtests}
+\input{tables/hv_tests_a.tex}\\[6pt]\input{tables/hv_tests_b.tex}
+\end{table}
+
+\subsection{Ablation analysis of sensitivity-guided move composition}
+Two controls keep the probes and the archive fixed. Shuffling the message contents lowers hypervolume from 0.274 to 0.158 in A and from 0.150 to 0.037 in B (paired advantage +0.116 and +0.113; 23/24 and 24/24 seeds; Holm $p<0.001$). Posting the messages but building no composite lowers it to 0.154 and 0.039 (+0.120 and +0.111; 24/24 in both). Informed composition of moves is therefore what the gain depends on: composites built from the true sensitivities beat both random composites and no composites. These controls support a narrower claim than ``communication improves search'': they show that, with probing and archive held fixed, using the exchanged sensitivities to compose moves matters. The controls are not evidence about the probe stage itself, which is identical in all variants and accounts for about three quarters of the evaluations; the shuffled and probes-only variants are below NSGA-II in both scenarios, so the probing-plus-archive part alone is not competitive.
+
+Removing prices (0.276 and 0.134) or conflict classification (0.284 and 0.137), or normalizing by the reporting box instead of the archive (0.287 and 0.139), does not change hypervolume significantly (all Holm $p\ge0.9$). The box-scaled variant has a higher point estimate in A (0.287 vs.\ 0.274) and a lower one in B (0.139 vs.\ 0.150); this study did not detect an effect of the scaling choice, which is not evidence that none exists. We therefore do not claim a benefit from adaptive prices or the consensual/contested split (Figure~\ref{fig:abl}).
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.48\textwidth]{ablation_a.pdf}\hfill\includegraphics[width=0.48\textwidth]{ablation_b.pdf}\\
+\includegraphics[width=0.48\textwidth]{prices_a.pdf}\hfill\includegraphics[width=0.48\textwidth]{prices_b.pdf}
+\caption{Top: ablation (hypervolume, mean $\pm$ s.e.). Bottom: mean price trajectories of SNM-MAS.}\label{fig:abl}
+\end{figure}
+
+\subsection{VOT precision and estimation}
+Figure~\ref{fig:front} shows the Bayesian D-error against the relative VOT standard error for archives of one seed: the six-objective archives expose a range of VOT precision at a given D-error that a single coordinate-exchange design cannot. In simulated estimation (Table~\ref{tab:summary}), the all-parameter scaled RMSE is similar across methods (about 0.023--0.032; random feasible designs are worse at 0.036--0.038). In scenario A point-prior CE has lower squared error than SNM-MAS (Holm $p=0.04$); the other differences are not significant. For VOT, coordinate exchange is better in A (absolute log error 0.011 for Bayesian CE vs.\ 0.018 for SNM-MAS; Holm $p=0.003$ for point-prior and $0.0009$ for Bayesian CE), and Bayesian SA is also better ($p=0.02$); in B no difference is significant (smallest Holm $p=0.27$). SNM-MAS is not significantly different from MOEA/D or NSGA-II on VOT error in either scenario. The benefit of the multi-objective methods is therefore front coverage, not a more precise VOT from a single design; a researcher who needs only VOT or D-error precision should use coordinate exchange.
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.48\textwidth]{front_a.pdf}\hfill\includegraphics[width=0.48\textwidth]{front_b.pdf}
+\caption{Bayesian D-error against relative VOT standard error, archives of seed 5000.}\label{fig:front}
+\end{figure}
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Mean results over 24 seeds. HV: hypervolume; RMSE: all-parameter scaled RMSE; VOT err.: mean $|\log(\widehat{\mathrm{VOT}}/\mathrm{VOT})|$. Time: seconds per search with 22 searches running concurrently. Top: scenario A; bottom: scenario B.}\label{tab:summary}
+\input{tables/summary_a.tex}\\[6pt]\input{tables/summary_b.tex}
+\end{table}
+
+\subsection{Scenario C: Swissmetro priors (default settings)}\label{sec:res-c}
+Table~\ref{tab:c} gives the results of the frozen method on seeds 7000--7023. SNM-MAS reaches hypervolume 0.354, not distinguished from MOEA/D (0.353; difference $+0.002$, 95\% CI $[-0.020,+0.025]$, 10/24 wins, Holm $p=0.88$) and above NSGA-II (+0.105), PC-MAS (+0.152), Bayesian SA, random Pareto search and the three coordinate-exchange methods (all Holm $p<0.001$). Shuffled messages and probes only lose 0.105 and 0.087 hypervolume (Holm $p<0.001$), as in A and B. Removing prices, conflict classification or box scaling has no significant effect (all Holm $p=0.30$), although the no-price variant has the highest point estimate here (0.384). Coordinate exchange has smaller all-parameter error (Holm $p\le0.005$), and point-prior coordinate exchange also smaller VOT error (0.013 vs.\ 0.019, Holm $p=0.02$); the other VOT differences are not significant. The pattern matches A and B: informed composition drives SNM-MAS front coverage, MOEA/D is not distinguished from it, and single-design methods remain preferable for single-design estimation criteria. The result did not depend on the constants having been tuned on scenario A.
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Scenario C (Swissmetro priors), 24 fresh seeds. Top: mean results as in Table~\ref{tab:summary}. Bottom: paired hypervolume advantage of SNM-MAS (Holm families as in Table~\ref{tab:hvtests}).}\label{tab:c}
+\input{tables/summary_c.tex}\\[6pt]\input{tables/hv_tests_c.tex}
+\end{table}
+
+\subsection{Tuned rivals on a frozen validation block}\label{sec:tuned}
+Tuning matters a great deal for MOEA/D. Table~\ref{tab:spread} shows the tuning-seed hypervolume over the grid: MOEA/D ranges from 0.095 to 0.329 with a median of 0.210, and the default configuration (population 40, neighbourhood 8) reaches only 0.232; the chosen configuration is population 16, three mutations and neighbourhood 16. NSGA-II is much less sensitive (0.099 to 0.156; default 0.136; chosen: population 60, two mutations). On the validation block (Tables~\ref{tab:tunedhv} and~\ref{tab:tunedtests}, Figure~\ref{fig:tuned}) tuned MOEA/D has the highest hypervolume in all three scenarios (A 0.344, B 0.262, C 0.436), above SNM-MAS by 0.064, 0.137 and 0.062 (Holm $p<0.001$; SNM-MAS wins 3, 0 and 5 of 24 seeds), and the equivalence test at margin 0.03 cannot show equivalence in any scenario. SNM-MAS stays above tuned NSGA-II (by 0.077, 0.021 and 0.087; Holm $p<0.001$, $0.025$ and $<0.001$), but the margin in B is small. Against \emph{default} MOEA/D the validation block gives a mixed picture (SNM-MAS tied in A, worse in B, better in C; in C the earlier block gave a tie), so a comparison with default settings would have suggested rough parity while the tuned comparison shows a clear deficit. These results do not use the estimation metrics, which we did not compute for the tuned rivals.
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Hypervolume on tuning seeds 2000--2009 over the tuning grid (mean of scenarios A and B). ``Default'' is the untuned configuration in the grid.}\label{tab:spread}
+\input{tables/tuning_spread.tex}
+\end{table}
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Validation block (seeds 8000--8023): mean hypervolume (standard deviation).}\label{tab:tunedhv}
+\input{tables/tuned_hv.tex}
+\end{table}
+
+\begin{table}[!htbp]
+\centering\scriptsize
+\caption{Paired hypervolume difference, SNM-MAS minus rival, on the validation block (positive favors SNM-MAS), with bootstrap 95\% CI and Holm-adjusted Wilcoxon $p$ over the four rivals.}\label{tab:tunedtests}
+\resizebox{\textwidth}{!}{\input{tables/tuned_tests.tex}}
+\end{table}
+
+\begin{figure}[!htbp]
+\centering
+\includegraphics[width=0.95\textwidth]{hv_tuned.pdf}
+\caption{Validation block hypervolume over 24 seeds, default and tuned rivals.}\label{fig:tuned}
+\end{figure}
+
+\subsection{Comparative Evaluation of Agent Policies and VOT Precision}\label{sec:extension}
+The preceding experiment compares the historical SNM-MAS mechanism with tuned generic optimizers. We now report \emph{new} experiments, disjoint from the initial tuning, adaptive-development and tuned-rival blocks (seeds 9000--9023). Each of the five methods receives exactly 1,200 charged design evaluations in each of 24 paired search runs per scenario. The six-objective performance of every design is evaluated on 1,024 independent prior draws. The 360 algorithm runs and 1,800 respondent-response estimation fits are saved in a dedicated results directory, preserving the earlier benchmark results.
+
+\paragraph{Effects of objective-conditioned message selection.}
+The objective-guided variant raises mean six-objective hypervolume over the identical-proposer variant from 0.1654 to 0.2052 in A, from 0.0495 to 0.0737 in B, and from 0.2831 to 0.2975 in C (Table~\ref{tab:jcm_ext_hv}). Paired differences are +0.0397 (95\% bootstrap CI [0.0215, 0.0583]; Holm $p=0.00049$), +0.0242 ([0.0121, 0.0368]; $p=0.0063$), and +0.0145 ([-0.0075, 0.0364]; $p=0.208$). The specialist message policy is supported by positive comparisons in A and B, \emph{not} by a conclusive advantage in C. Since all probes are charged and admitted to both archives, these controls test objective-dependent \emph{message selection}; the later trajectories are not identical and the study does not establish a benefit of autonomous negotiation or distinct agent proposal distributions. More importantly, the tuned six-objective MOEA/D archive exceeds the specialist method in all three scenarios (Table~\ref{tab:jcm_ext_hv}); objective-conditioned messages are not an alternative to tuning a strong decomposition optimizer.
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Mean out-of-sample six-objective hypervolume from 24 independent paired search seeds, using 100,000 common Monte Carlo points per seed and the previously frozen reference bounds. VOT-CE returns one design rather than a front, so its low hypervolume is not a fair front-quality comparison.}\label{tab:jcm_ext_hv}
+\input{tables/jcm_extension_hv.tex}
+\end{table}
+
+\paragraph{Effects of Including VOT Precision as an Explicit Objective.}
+Tuned MOEA/D searching all six objectives improves the held-out mean predicted VOT relative standard error compared with MOEA/D searching only the first five objectives: A, 0.6309 versus 0.6906; B, 0.6666 versus 0.7324; C, 0.8077 versus 0.9065 (Table~\ref{tab:jcm_ext_rse}). Mean six-dimensional hypervolume differences also favor the six-objective method by +0.0528, +0.0575, and +0.0658 (Holm-adjusted $p=0.00025$, 0.0063, and 0.00030). However, because the evaluation includes VOT precision, \emph{six-dimensional hypervolume partly rewards optimization of the sixth objective by construction}; predicted precision and simulated estimation error are more directly interpretable tests of its practical contribution.
+
+\paragraph{The appropriate single-design comparator matters.}
+Under the identical 1,200-candidate budget, Bayesian VOT-focused coordinate exchange has the lowest mean held-out predicted VOT relative standard error: 0.4467, 0.4970, and 0.5379 in A, B, and C. Its mean absolute signed VOT log-estimation error across 600-respondent MNL simulations is 0.00843, 0.00984, and 0.01324, also the lowest among the five new methods in every scenario (Table~\ref{tab:jcm_ext_error}). In contrast, six-objective MOEA/D produces 0.01387, 0.01431, and 0.01968. These are descriptive outcome means, not pairwise significance claims. A focused VOT estimator can remain preferable when the analyst requires \emph{one} design for VOT estimation, while a Pareto method offers multiple feasible efficiency--difficulty--precision trade-offs. Bayesian VOT-CE here is a local coordinate-exchange baseline; it is not the globally optimized WTP design of \citet{vermeulen2011wtp}.
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Mean out-of-sample \emph{per-respondent} delta-method relative standard error of VOT (lower is better) for the selected compromise or single design, 24 independent search seeds.}\label{tab:jcm_ext_rse}
+\input{tables/jcm_extension_vot_precision.tex}
+\end{table}
+
+\begin{table}[!htbp]
+\centering\small
+\caption{Mean signed VOT absolute log-estimation error for the selected compromise or single design (lower is better). Each method and scenario has 24 search seeds times five paired simulations of 600 independent respondents; erroneous coefficient signs receive an explicit penalty.}\label{tab:jcm_ext_error}
+\input{tables/jcm_extension_vot_error.tex}
+\end{table}
+
+\paragraph{Reliability checks and scope.}
+All 1,800 MNL estimation fits in the additional experiments converged, and no time- or cost-slope sign reversal was observed. We nevertheless use a sign-aware VOT error metric, unlike the historical absolute-ratio error. The fraction of held-out prior draws hitting the relative-SE cap of 10 is low for the selected designs: about 0.02--0.18\% in A, 0.72--0.81\% in B, and 0.02\% in C. This documents cap activation but is not a full cap-value sensitivity experiment. The VOT criterion is a deterministic model-information proxy, not evidence about respondents' cognitive burden. The new MOEA/D five-objective and six-objective results are evaluated using the same six-dimensional reporting bounds; these paired algorithm comparisons use the specified coarse tuned configuration without further retuning. These experiments directly extend, rather than replace, the earlier negative benchmark evidence.
+
+\section{Discussion and limitations}
+\paragraph{Findings Supported by the Evidence.} (i) An established WTP/VOT precision objective can be integrated with five other transportation stated-choice design criteria without hiding trade-offs behind a fixed scalar-weight choice. (ii) The historical shuffled-message and probes-only controls show that sensitivity-guided move composition improves front coverage when the underlying candidate probes and archive machinery are held fixed. (iii) The separate objective-conditioned message-selection experiment provides positive evidence in the two synthetic scenarios but not conclusive evidence in the Swissmetro-calibrated scenario (Section~\ref{sec:extension}). (iv) Explicit six-objective optimization improves held-out predicted VOT precision relative to the five-objective search under the tested MOEA/D configuration, while VOT-focused coordinate exchange gives the strongest single-design VOT estimation performance. (v) The tuned and frozen benchmark favors MOEA/D over both the historical and specialist variants, demonstrating how baseline tuning affects the scientific conclusion.
+
+\paragraph{Limitations of the Evidence.} (i) Neither the original nor the objective-conditioned multi-agent implementation outperforms tuned MOEA/D on six-dimensional hypervolume. (ii) Objective-conditioned message selection is not convincingly better than the identical-proposer control in scenario C; the resulting mechanism evidence is scenario-dependent. (iii) We do not demonstrate autonomous inter-agent negotiation, distinct proposal-generation distributions, or benefits from price and conflict-classification subroutines. (iv) A six-objective hypervolume advantage alone cannot prove greater respondent efficiency or better single-design VOT estimation, because its reference measure directly contains VOT precision. (v) PC-MAS is not a clean communication ablation of SNM-MAS, and the effect of adding message composition to tuned MOEA/D has not been tested.
+
+\paragraph{Limitations and caveats.} Designs and responses are simulated from a correctly specified multinomial logit with a known parameter vector, with prior means centred at a fixed multiple of it; scenarios A and B are fully synthetic and scenario C takes only its priors and ranges from Swissmetro data. There is no new respondent data, no field test of the selected designs, and no mixed-logit benchmark. Swissmetro is one Swiss survey with a hypothetical mode. The difficulty penalty is a model-based proxy, not respondent burden. In the default-setting comparison SNM-MAS was tuned (132 configurations) and the competitors were not, which favored SNM-MAS; the tuned comparison in Section~\ref{sec:tuned} removes that asymmetry, but the rivals' tuning grids were chosen by us, were coarse (three to six values per setting), used the same tuning seeds as SNM-MAS and covered only population size, mutation count and neighbourhood, so a wider search might raise tuned MOEA/D further. The rival tuning followed the default-setting comparisons and was prompted by concern about that asymmetry. The archive of SNM-MAS borrows decomposition from MOEA/D. The reporting bounds come from the pooled pilot front, which includes SNM variants; in scenario B the pilot searches ran with the scenario-A default bounds internally, which affects only the SNM internals during the pilot and not the fixed bounds used for the final evaluation. IGD+ and epsilon use a reference front pooled over all methods. Monte Carlo hypervolume in six dimensions has a standard error of roughly 0.006 at 16,000 samples; seeds are shared across methods. The VOT objective is a per-respondent delta-method standard error: the information matrix sums one response per task, so for $N$ independent respondents it would scale by $1/\sqrt N$; the simulated VOT error (600 respondents) is a separate outcome. The VOT error uses absolute values of both ratios, so a wrong-signed VOT could score near zero; this did not occur, since in the final estimation runs the largest root-sum-of-squares parameter error (0.21 in A, 0.24 in B, scaled units) is below the smallest true time or cost coefficient (0.4 and 0.3), so no estimate changed sign. Search times are workload timings with 22 concurrent searches, not portable runtimes. All budget-matched methods use exactly 1,200 unique evaluations, which equalizes evaluation counts but not search CPU or tuning effort. We did not compare with commercial design software.
+
+\paragraph{Limitations of the Additional 24-Seed Experiments.} The additional 24-seed experiments use the previously selected MOEA/D tuning and were designed after earlier benchmarks; they employ held-out seeds but were not prospectively preregistered as an independent research program. Multiple-scenario uncertainty is not adjusted across scenario families. The new cap-activation diagnostic is not a systematic study of different cap values. The earlier simulated VOT error uses absolute coefficient ratios, whereas the additional estimation analysis includes a sign-aware penalty and records individual time/cost sign changes; none occurred in the 1,800 estimation runs. Both comparison variants fully evaluate the same six-element numerical objective vector to keep evaluation charges comparable; the five-objective variant only excludes VOT when ranking and decomposing candidates. The 100,000-point Monte Carlo assessment improves numerical precision but is not an exact six-dimensional hypervolume calculation. A targeted Bayesian VOT-CE is compared here, but full equivalence-theorem-based WTP-optimal software is not implemented.
+
+\paragraph{Future work.} Fielding or re-analysing a design with real respondents, and a published dataset with a known design, are the most important next steps, followed by mixed logit and respondent-side burden evidence. Within the algorithmic question, the open test is whether sensitivity-guided composition adds value as an operator inside a tuned MOEA/D, with composition budget share as its main setting; delta evaluation of single-task changes in the information matrix could make probes much cheaper and change how budgets are accounted. A wider tuning search for all methods and estimation metrics for the tuned rivals are also needed.
+
+\section{Conclusion}
+This study provides auditable evidence on multi-agent optimization and value-of-time-aware transportation choice experimental design. A sixth objective exposes VOT precision alongside statistical efficiency, prior-tail risk and design-feasibility criteria; this extends rather than invents the prior literature on WTP-focused experimental design. Using a seed block disjoint from earlier development and tuning runs, 24 paired searches in each scenario show that objective-conditioned agent messages improve front quality over identical proposers in the two synthetic cases but not conclusively in the Swissmetro-calibrated case. Their mechanism is explicit objective-dependent communication after paid probe evaluation, not autonomous agent negotiation. In all three scenarios tuned MOEA/D remains a considerably stronger front solver than the specialist multi-agent search. Six-objective MOEA/D gives better model-predicted VOT precision than its five-objective counterpart, yet Bayesian VOT-focused coordinate exchange gives the lowest observed VOT error for a \emph{single selected design}. The central lesson is conditional: a multi-agent implementation can support interpretable cross-objective search and useful ablation tests, but statistical-design priorities and adequately tuned optimizers determine the relevant benchmark. All choice responses are simulated; future respondent-side and mixed-logit validation is necessary before making behavioral generalization claims.
+
+\section*{Data and code availability}
+The Python source code, experiment configurations, simulated designs, run-level results, and reproduction scripts supporting this study are supplied in the accompanying supplementary reproducibility archive. The archive includes the independent-seed evaluations and earlier development results documented in Supplementary Material~S1. No new respondent-level data were collected; the previously published Swissmetro dataset was used only to calibrate prior parameters and attribute ranges.
+
+\section*{CRediT author statement}
+\noindent\textbf{Nattaporn Charoentham:} Conceptualization, Methodology, Formal analysis, Writing -- original draft, Supervision.\\
+\textbf{Arthit Srikaew:} Software, Investigation, Visualization.\\
+\textbf{Sutthipong Meeyai:} Validation.\\
+\textbf{Chatchawan Simalorit:} Validation.
+
+\section*{Funding}
+This work was supported by Suranaree University of Technology.
+
+\section*{Declaration of competing interest}
+The authors declare that they have no known competing financial interests or personal relationships that could have appeared to influence the work reported in this paper.
+
+\appendix
+\section{Algorithm development and evaluation transparency}\label{sec:disclosure}
+SNM-MAS underwent two revisions informed by preliminary comparisons (seeds 3000--3023 and 4000--4023); each revision was followed by evaluation on fresh seeds. Scenario C (seeds 7000--7023), the tuned-rival validation (seeds 8000--8023), and the additional objective-conditioned experiments (seeds 9000--9023) used separate search blocks. Baseline tuning was undertaken after the initial comparisons; tuned MOEA/D outperformed SNM-MAS and that unfavorable result is reported. An initial scoring of the tuned-rival block was corrected after detecting missing reporting bounds; the search runs were unchanged. These analyses were not prospectively preregistered. Detailed development decisions, run-level outcomes, and the scoring correction are documented in Supplementary Material~S1; the associated results and code versions are preserved in the companion research workspace.
+
+\section*{Declaration of generative AI and AI-assisted technologies in the manuscript preparation process}
+During the preparation of this manuscript, the authors used OpenAI ChatGPT to assist with literature exploration, source-code review and editing, development of testing and numerical-verification scripts, and manuscript organization and language editing. The authors reviewed and edited the AI-assisted outputs and take full responsibility for the research methods, results, interpretations, and final manuscript.
+
+\bibliographystyle{plainnat}
+\bibliography{references}
+\end{document}

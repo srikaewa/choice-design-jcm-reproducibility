@@ -1,0 +1,77 @@
+problem:
+  name: small
+  tasks: 12
+  alternatives: [Car, Bus, Rail]
+  attributes: [Time, Cost, Reliability]
+  levels:
+    Car:
+      Time: [20, 30, 40, 50, 60]
+      Cost: [40, 80, 120, 160, 200]
+      Reliability: [3, 6, 9, 12, 15]
+    Bus:
+      Time: [30, 45, 60, 75, 90]
+      Cost: [10, 20, 30, 45, 60]
+      Reliability: [6, 9, 12, 16, 20]
+    Rail:
+      Time: [25, 35, 45, 55, 70]
+      Cost: [20, 45, 70, 95, 120]
+      Reliability: [2, 4, 6, 9, 12]
+  scales: [10.0, 20.0, 5.0]
+  dominance_tolerance: [3.0, 5.0, 1.0]
+  bus_faster_than_car_limit: 15.0
+  rail_reliability_worse_than_bus_limit: 8.0
+prior:
+  true_raw_slopes: [-0.06, -0.02, -0.08]
+  true_asc: [-0.30, -0.10]
+  mean_scale: 0.80
+  sd_scaled: [0.15, 0.10, 0.10, 0.15, 0.15]
+  train_draws: 64
+  test_draws: 1024
+  cvar_alpha: 0.90
+difficulty:
+  entropy_lower: 0.65
+  entropy_upper: 0.95
+  pmax_lower: 0.40
+  pmax_upper: 0.85
+  probability_gap_upper: 0.45
+algorithm:
+  evaluation_budget: 1200
+  archive_size: 40
+  population_size: 40
+  max_mutations: 3
+  ucb_exploration: 0.50
+  minimum_agent_proposals: 1
+  tournament_bias: 0.80
+  tournament_size: 2
+  repair_attempts: 30
+  moead_neighborhood: 8
+  sa_start_temperature: 0.08
+  sa_end_temperature: 0.001
+experiment:
+  search_seeds: 8
+  response_replications_per_search: 5
+  respondents: 600
+  bootstrap_resamples: 5000
+  ablation_seeds: 6
+  prior_draw_sensitivity_sizes: [12, 32, 64, 128]
+  sensitivity_seeds: 4
+  difficulty_variants:
+    default: [0.65, 0.95, 0.40, 0.85, 0.45]
+    lenient: [0.55, 1.00, 0.35, 0.92, 0.55]
+    narrow_entropy: [0.72, 0.88, 0.40, 0.85, 0.45]
+    strict_triviality: [0.65, 0.95, 0.45, 0.78, 0.35]
+  scaling_seeds: 4
+  heterogeneity_seeds: 6
+  heterogeneity_response_replications: 3
+output:
+  selected_design_rule: compromise
+snm:
+  cells_per_agent: 2
+  levels_per_cell: 1
+  tolerance: 0.02
+  price_step: 0.1
+  price_floor: 0.03
+  composites_per_round: 6
+  compose_k: 6
+  price_concentration: 5.0
+  archive: niching

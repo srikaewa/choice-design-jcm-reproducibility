@@ -1,0 +1,5 @@
+{
+  "composites_per_round": 4,
+  "price_concentration": 5.0,
+  "compose_k": 4
+}

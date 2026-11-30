@@ -1,0 +1,1 @@
+Frozen new protocol; seeds=[9000, 9001, 9002, 9003, 9004, 9005, 9006, 9007, 9008, 9009, 9010, 9011, 9012, 9013, 9014, 9015, 9016, 9017, 9018, 9019, 9020, 9021, 9022, 9023]; budget=1200; samples=100000; reps=5; MOEAD tuned config={'population_size': 16, 'max_mutations': 3, 'moead_neighborhood': 16}; historical results untouched.

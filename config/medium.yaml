@@ -1,0 +1,57 @@
+problem:
+  name: medium
+  tasks: 16
+  alternatives: [Car, Bus, Rail, RideHail]
+  attributes: [Time, Cost, Reliability, Wait]
+  levels:
+    Car:
+      Time: [20, 30, 40, 50, 60]
+      Cost: [50, 90, 130, 170, 210]
+      Reliability: [3, 6, 9, 12, 15]
+      Wait: [0, 2, 4, 6, 8]
+    Bus:
+      Time: [35, 50, 65, 80, 95]
+      Cost: [10, 20, 30, 45, 60]
+      Reliability: [6, 10, 14, 18, 22]
+      Wait: [3, 6, 9, 12, 15]
+    Rail:
+      Time: [25, 35, 45, 55, 70]
+      Cost: [20, 45, 70, 95, 120]
+      Reliability: [2, 4, 6, 9, 12]
+      Wait: [2, 4, 6, 8, 10]
+    RideHail:
+      Time: [20, 30, 40, 50, 60]
+      Cost: [70, 110, 150, 190, 230]
+      Reliability: [3, 6, 9, 12, 15]
+      Wait: [2, 5, 8, 11, 14]
+  scales: [10.0, 20.0, 5.0, 5.0]
+  dominance_tolerance: [3.0, 5.0, 1.0, 1.0]
+  bus_faster_than_car_limit: 15.0
+  rail_reliability_worse_than_bus_limit: 8.0
+prior:
+  true_raw_slopes: [-0.06, -0.02, -0.08, -0.05]
+  true_asc: [-0.30, -0.10, -0.20]
+  mean_scale: 0.80
+  sd_scaled: [0.15, 0.10, 0.10, 0.10, 0.15, 0.15, 0.15]
+  train_draws: 64
+  test_draws: 1024
+  cvar_alpha: 0.90
+difficulty:
+  entropy_lower: 0.65
+  entropy_upper: 0.95
+  pmax_lower: 0.32
+  pmax_upper: 0.80
+  probability_gap_upper: 0.40
+algorithm:
+  evaluation_budget: 1200
+  archive_size: 40
+  population_size: 40
+  max_mutations: 3
+  ucb_exploration: 0.50
+  minimum_agent_proposals: 1
+  tournament_bias: 0.80
+  tournament_size: 2
+  repair_attempts: 30
+  moead_neighborhood: 8
+  sa_start_temperature: 0.08
+  sa_end_temperature: 0.001
